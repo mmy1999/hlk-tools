@@ -162,6 +162,7 @@ Then add `hlk-mcp` to your MCP client config:
 ### Test-Machine (SUT) Diagnostics & Provisioning (Optional)
 | Tool | Mode | Description |
 | :--- | :--- | :--- |
+| `list_configured_clients` | Read-only | List test-machine aliases configured in `HLK_CLIENTS_FILE` (without exposing passwords) |
 | `diagnose_test_machine` | Read-only | Check admin rights, DNS/hosts, SMB 445, `HLKInstall` share, clock drift, `HLKsvc`, `DTMLLUAdminUser`, `SecureBoot`, `testsigning`, `AutoLogon`, and Controller registration |
 | `provision_test_machine` | Destructive (`dry_run=True` default) | Idempotently run selected steps: `sync_hosts`, `configure_network`, `install_client`, `configure_power`, `enable_testsigning`, `configure_autologon`, `onboard_to_pool` |
 

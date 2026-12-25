@@ -442,6 +442,25 @@ def create_server(
     # ---- 5. Test-Machine (SUT) Diagnostics & Provisioning ----
 
     @mcp.tool(annotations=READ_ONLY)
+    def list_configured_clients() -> dict[str, Any]:
+        """List test-machine aliases configured in HLK_CLIENTS_FILE (never exposes passwords)."""
+        def _call() -> dict[str, Any]:
+            profiles = rt.settings.load_client_profiles()
+            items = [
+                {
+                    "alias": alias,
+                    "host": p.host,
+                    "port": p.port,
+                    "user": p.user,
+                    "auth": "key" if p.key_path else ("password" if p.password else "default"),
+                    "description": p.description or "",
+                }
+                for alias, p in sorted(profiles.items())
+            ]
+            return {"clients_file": rt.settings.clients_file, "clients": items}
+        return rt.run(_call)
+
+    @mcp.tool(annotations=READ_ONLY)
     def diagnose_test_machine(
         client_alias: str | None = None,
         client_host: str | None = None,

@@ -225,6 +225,11 @@ def test_client_alias_and_provisioning_mock(tmp_path: Path) -> None:
     )
     mcp, rt = create_server(HLKSettings(transport="mock", clients_file=str(clients_file)))
     try:
+        listed = _call_tool(mcp, "list_configured_clients")
+        assert listed["ok"] is True
+        assert len(listed["clients"]) == 1
+        assert listed["clients"][0]["alias"] == "gpu-sut-1"
+
         diag = _call_tool(mcp, "diagnose_test_machine", {"client_alias": "gpu-sut-1"})
         assert diag["ok"] is True
         assert diag["overall_status"] == "ready"
