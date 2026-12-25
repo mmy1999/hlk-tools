@@ -6,6 +6,7 @@ import copy
 import datetime
 import re
 import uuid
+from pathlib import Path
 from typing import Any
 
 from hlk_mcp.errors import HLKError
@@ -99,6 +100,7 @@ class MockTransport(ControllerTransport):
             r"C:\Playlists\codec_playlist.xml": ["test-h264-01", "test-hevc-01"],
             r"C:\Playlists\hdr_playlist.xml": ["test-hdr-01", "test-d3d12-01"],
         }
+        self._mock_files: dict[str, bytes] = {}
         self._projects: dict[str, dict[str, Any]] = {
             "gpu_demo": {
                 "name": "gpu_demo",
@@ -265,6 +267,15 @@ class MockTransport(ControllerTransport):
     def upload_file(self, local_path: str, remote_path: str) -> dict[str, Any]:
         self._playlists.setdefault(remote_path, ["test-d3d12-01"])
         return {"local_path": local_path, "remote_path": remote_path, "bytes": 512, "mock": True}
+
+    def download_file(self, remote_path: str, local_path: str) -> dict[str, Any]:
+        dst = Path(local_path).expanduser().resolve()
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        content = self._mock_files.get(remote_path)
+        if content is None:
+            raise HLKError("FILE_NOT_FOUND", f"Mock file not found: {remote_path}")
+        dst.write_bytes(content)
+        return {"remote_path": remote_path, "local_path": str(dst), "bytes": len(content), "mock": True}
 
     def close(self) -> None:
         return None
@@ -693,6 +704,80 @@ class MockTransport(ControllerTransport):
                 }
             )
         return {"project_name": proj["name"], "failures": matches}
+
+    def _op_extract_result_log(self, p: dict[str, Any]) -> dict[str, Any]:
+        proj = self._get_project(p["project_name"])
+        rid = p["result_id"]
+        res = next((r for r in proj["results"] if r["instance_id"] == rid), None)
+        if res is None:
+            raise HLKError("RESULT_NOT_FOUND", f"TestResult '{rid}' not found in project '{proj['name']}'.")
+        log_name = p.get("log_name") or "Te.wtl"
+        remote_path = rf"C:\MockTemp\hlk_mcp_logs\{rid}_{log_name}"
+        sample_wtl = (
+            '<?xml version="1.0" encoding="UTF-16" ?>\n'
+            "<WTT-Logger>\n"
+            '<RTI ID="1" Machine="DESKTOP-MOCK-01" ProcessName="TE.exe" BaseTime="2026:12:25 13:00:15:000" />\n'
+            '<StartTest Title="HEVC::DecodeStress4K" />\n'
+            '<Msg UserText="Initializing D3D11 video decoder device..." />\n'
+            '<Msg UserText="Submitting frame 4120 to hardware queue" />\n'
+            '<Error UserText="DXGI_ERROR_DEVICE_HUNG (0x887A0006) during frame 4120" '
+            'ErrCode="0x887a0006" ErrType="HRESULT" File="hevc_stress.cpp" Line="284" />\n'
+            '<EndTest Title="HEVC::DecodeStress4K" Result="Fail" />\n'
+            '<PFRollup Total="1" Passed="0" Failed="1" Blocked="0" Warned="0" Skipped="0" />\n'
+            "</WTT-Logger>\n"
+        ).encode("utf-16")
+        self._mock_files[remote_path] = sample_wtl
+        return {
+            "project_name": proj["name"],
+            "result_id": rid,
+            "test_name": res["test_name"],
+            "result_status": res["status"],
+            "log_name": log_name,
+            "log_type": "Task",
+            "task_name": "Run HEVC Stress Binary",
+            "remote_path": remote_path,
+            "size_bytes": len(sample_wtl),
+            "available_logs": [{"name": "Te.wtl", "log_type": "Task", "task_name": "Run HEVC Stress Binary", "task_status": "Failed"}],
+        }
+
+    def _op_delete_temp_file(self, p: dict[str, Any]) -> dict[str, Any]:
+        path = p["path"]
+        self._mock_files.pop(path, None)
+        return {"deleted": True, "path": path}
+
+    def _op_export_hlkx(self, p: dict[str, Any]) -> dict[str, Any]:
+        proj = self._get_project(p["project_name"])
+        out_path = p["output_path"]
+        if not out_path.lower().endswith(".hlkx"):
+            out_path += ".hlkx"
+        mode = (p.get("mode") or "full").lower()
+        dry_run = bool(p.get("dry_run", False))
+        test_ids = p.get("test_ids") or []
+        result_ids = p.get("result_ids") or []
+        if mode == "partial_tests" and not test_ids:
+            raise HLKError("EMPTY_TEST_LIST", "test_ids is required when mode='partial_tests'.")
+        if mode == "partial_results" and not result_ids:
+            raise HLKError("EMPTY_RESULT_LIST", "result_ids is required when mode='partial_results'.")
+        if dry_run:
+            return {
+                "dry_run": True,
+                "project_name": proj["name"],
+                "mode": mode,
+                "output_path": out_path,
+                "selected_tests": len(test_ids),
+                "selected_results": len(result_ids),
+            }
+        payload = f"MOCK-HLKX:{proj['name']}:{mode}".encode()
+        self._mock_files[out_path] = payload
+        return {
+            "dry_run": False,
+            "project_name": proj["name"],
+            "mode": mode,
+            "output_path": out_path,
+            "size_bytes": len(payload),
+            "selected_tests": len(test_ids),
+            "selected_results": len(result_ids),
+        }
 
     def _get_project(self, name: str) -> dict[str, Any]:
         if name not in self._projects:

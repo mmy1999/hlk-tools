@@ -180,6 +180,16 @@ class LocalTransport(ControllerTransport):
         shutil.copy2(src, dst)
         return {"local_path": str(src), "remote_path": str(dst), "bytes": dst.stat().st_size}
 
+    def download_file(self, remote_path: str, local_path: str) -> dict[str, Any]:
+        src = Path(remote_path).expanduser().resolve()
+        if not src.is_file():
+            raise HLKError("FILE_NOT_FOUND", f"Controller file not found: {src}")
+        dst = Path(local_path).expanduser().resolve()
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if src != dst:
+            shutil.copy2(src, dst)
+        return {"remote_path": str(src), "local_path": str(dst), "bytes": dst.stat().st_size}
+
     def close(self) -> None:
         with self._lock:
             self._stop_locked()

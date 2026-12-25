@@ -275,6 +275,26 @@ class SshTransport(ControllerTransport):
                 sftp.close()
         return {"local_path": str(src), "remote_path": remote_path, "bytes": size}
 
+    def download_file(self, remote_path: str, local_path: str) -> dict[str, Any]:
+        dst = Path(local_path).expanduser().resolve()
+        dst.parent.mkdir(parents=True, exist_ok=True)
+
+        with self._lock:
+            self._start_locked()
+            assert self._client is not None
+            sftp = self._client.open_sftp()
+            try:
+                norm = remote_path.replace("\\", "/")
+                sftp_path = "/" + norm if len(norm) >= 2 and norm[1] == ":" else norm
+                try:
+                    sftp.get(sftp_path, str(dst))
+                except FileNotFoundError as exc:
+                    raise HLKError("FILE_NOT_FOUND", f"Remote file not found on Controller: {remote_path}") from exc
+                size = os.path.getsize(dst)
+            finally:
+                sftp.close()
+        return {"remote_path": remote_path, "local_path": str(dst), "bytes": size}
+
     @staticmethod
     def _ensure_remote_dir(sftp: paramiko.SFTPClient, remote_dir: str) -> None:
         parts = remote_dir.strip("/").split("/")

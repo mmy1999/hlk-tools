@@ -105,6 +105,15 @@ try {
     $dbPath = Join-Path $script:StudioDir 'Microsoft.Windows.Kits.Hardware.ObjectModel.DBConnection.dll'
     [System.Reflection.Assembly]::LoadFrom($omPath) | Out-Null
     [System.Reflection.Assembly]::LoadFrom($dbPath) | Out-Null
+    foreach ($optDll in @(
+        'Microsoft.Windows.Kits.Hardware.ObjectModel.Submission.dll',
+        'Microsoft.Windows.Kits.Hardware.ObjectModel.Submission.Package.dll'
+    )) {
+        $optPath = Join-Path $script:StudioDir $optDll
+        if (Test-Path $optPath) {
+            try { [System.Reflection.Assembly]::LoadFrom($optPath) | Out-Null } catch {}
+        }
+    }
 
     $script:HlkVersion = (Get-Item $omPath).VersionInfo.FileVersion
     $script:ControllerName = if ($ControllerName) { $ControllerName } elseif ($env:HLK_CONTROLLER_NAME) { $env:HLK_CONTROLLER_NAME } else { $env:COMPUTERNAME }
@@ -305,6 +314,40 @@ function Serialize-TestSummary {
         parameters                = $paramDict
         risk_flags                = @(Get-RiskFlags ([string]$t.Name) $mins)
     }
+}
+
+function Get-TaskLogEntries($Task) {
+    $entries = @()
+    try {
+        foreach ($lf in $Task.GetLogFiles()) {
+            $entries += @{
+                log         = $lf
+                name        = [string]$lf.Name
+                log_type    = [string]$lf.LogType
+                task_name   = [string]$Task.Name
+                task_status = [string]$Task.Status
+            }
+        }
+    } catch {}
+    try {
+        foreach ($child in $Task.GetChildTasks()) {
+            $entries += (Get-TaskLogEntries $child)
+        }
+    } catch {}
+    return @($entries)
+}
+
+function Find-TestResultById($Proj, [string]$ResultId) {
+    foreach ($pi in $Proj.GetProductInstances()) {
+        foreach ($t in $pi.GetTests()) {
+            foreach ($r in $t.GetTestResults()) {
+                if ([string]$r.InstanceId -ieq $ResultId) {
+                    return $r
+                }
+            }
+        }
+    }
+    return $null
 }
 
 function Serialize-TestResult($r) {
@@ -945,15 +988,12 @@ function Invoke-Action([string]$Action, $P) {
                             foreach ($tk in $r.GetTasks()) {
                                 $tkSt = [string]$tk.Status
                                 if ($tkSt -eq 'Failed' -or $reqRid) {
-                                    $logs = @()
-                                    try {
-                                        foreach ($lf in $tk.GetLogs()) {
-                                            $logs += [string]$lf.FullPath
-                                        }
-                                    } catch {}
+                                    $taskLogEntries = Get-TaskLogEntries $tk
+                                    $logs = @($taskLogEntries | ForEach-Object { [string]$_.name })
                                     $taskList += @{
                                         name          = [string]$tk.Name
                                         status        = $tkSt
+                                        stage         = [string]$tk.Stage
                                         error_message = [string]$tk.TaskErrorMessage
                                         log_files     = @($logs)
                                     }
@@ -964,7 +1004,12 @@ function Invoke-Action([string]$Action, $P) {
                         $resultLogs = @()
                         try {
                             foreach ($rl in $r.GetLogs()) {
-                                $resultLogs += [string]$rl.FullPath
+                                if ([string]$rl.LogType -ne 'Gatherer') {
+                                    $resultLogs += @{
+                                        name     = [string]$rl.Name
+                                        log_type = [string]$rl.LogType
+                                    }
+                                }
                             }
                         } catch {}
 
@@ -984,6 +1029,187 @@ function Invoke-Action([string]$Action, $P) {
             return @{
                 project_name = [string]$proj.Name
                 failures     = @($failures)
+            }
+        }
+
+        'extract_result_log' {
+            $proj = Get-ProjectOrThrow $P.project_name
+            $rid = [string]$P.result_id
+            $reqName = if ($P.log_name) { [string]$P.log_name } else { '' }
+
+            $resObj = Find-TestResultById $proj $rid
+            if ($null -eq $resObj) {
+                throw "RESULT_NOT_FOUND::TestResult '$rid' not found in project '$($proj.Name)'."
+            }
+
+            $allEntries = @()
+            try {
+                foreach ($tk in $resObj.GetTasks()) {
+                    $allEntries += (Get-TaskLogEntries $tk)
+                }
+            } catch {}
+            try {
+                foreach ($rl in $resObj.GetLogs()) {
+                    $allEntries += @{
+                        log         = $rl
+                        name        = [string]$rl.Name
+                        log_type    = [string]$rl.LogType
+                        task_name   = ''
+                        task_status = ''
+                    }
+                }
+            } catch {}
+
+            $available = @($allEntries | Where-Object { $_.log_type -ne 'Gatherer' } | ForEach-Object {
+                @{
+                    name        = $_.name
+                    log_type    = $_.log_type
+                    task_name   = $_.task_name
+                    task_status = $_.task_status
+                }
+            })
+
+            $chosen = $null
+            if ($reqName) {
+                $chosen = $allEntries | Where-Object { $_.name -ieq $reqName } | Select-Object -First 1
+                if ($null -eq $chosen) {
+                    $chosen = $allEntries | Where-Object { $_.name -ilike "*$reqName*" } | Select-Object -First 1
+                }
+            } else {
+                # Prefer .wtl from a Failed task, then any .wtl from tasks/results
+                $chosen = $allEntries | Where-Object { $_.name -match '\.wtl$' -and $_.task_status -eq 'Failed' } | Select-Object -First 1
+                if ($null -eq $chosen) {
+                    $chosen = $allEntries | Where-Object { $_.name -match '\.wtl$' } | Select-Object -First 1
+                }
+            }
+
+            if ($null -eq $chosen) {
+                $namesList = ($available | ForEach-Object { $_.name }) -join ', '
+                throw "LOG_NOT_FOUND::No matching WTL/log file found for result '$rid'. Available non-gatherer logs: $namesList"
+            }
+
+            $tmpDir = Join-Path $env:TEMP 'hlk_mcp_logs'
+            if (-not (Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null }
+            $safeName = [System.IO.Path]::GetFileName($chosen.name)
+            $tmpFile = Join-Path $tmpDir ("$([Guid]::NewGuid().ToString('N'))_$safeName")
+            $chosen.log.WriteLogTo($tmpFile)
+
+            return @{
+                project_name   = [string]$proj.Name
+                result_id      = $rid
+                test_name      = if ($resObj.Test) { [string]$resObj.Test.Name } else { '' }
+                result_status  = [string]$resObj.Status
+                log_name       = [string]$chosen.name
+                log_type       = [string]$chosen.log_type
+                task_name      = [string]$chosen.task_name
+                remote_path    = $tmpFile
+                size_bytes     = (Get-Item $tmpFile).Length
+                available_logs = @($available)
+            }
+        }
+
+        'delete_temp_file' {
+            $path = [string]$P.path
+            $allowedRoot = (Join-Path $env:TEMP 'hlk_mcp_logs').TrimEnd('\') + '\'
+            $full = [System.IO.Path]::GetFullPath($path)
+            if (-not $full.StartsWith($allowedRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                throw "FORBIDDEN_PATH::Refusing to delete file outside hlk_mcp_logs temp folder."
+            }
+            if (Test-Path $full) {
+                Remove-Item -Path $full -Force -ErrorAction SilentlyContinue
+            }
+            return @{ deleted = $true; path = $full }
+        }
+
+        'export_hlkx' {
+            $proj = Get-ProjectOrThrow $P.project_name
+            $outPath = [string]$P.output_path
+            if (-not $outPath.EndsWith('.hlkx', [System.StringComparison]::OrdinalIgnoreCase)) {
+                $outPath = $outPath + '.hlkx'
+            }
+            $mode = if ($P.mode) { ([string]$P.mode).ToLowerInvariant() } else { 'full' }
+            $dryRun = if ($null -ne $P.dry_run) { [bool]$P.dry_run } else { $false }
+            $suppDir = if ($P.supplemental_dir) { [string]$P.supplemental_dir } else { '' }
+
+            if ($suppDir -and (-not (Test-Path $suppDir))) {
+                throw "SUPPLEMENTAL_DIR_NOT_FOUND::Supplemental directory '$suppDir' does not exist on Controller."
+            }
+
+            $selectedTests = New-Object 'System.Collections.Generic.List[Microsoft.Windows.Kits.Hardware.ObjectModel.Test]'
+            $selectedResults = New-Object 'System.Collections.Generic.List[Microsoft.Windows.Kits.Hardware.ObjectModel.TestResult]'
+
+            if ($mode -eq 'partial_tests') {
+                $reqIds = @($P.test_ids)
+                if ($reqIds.Count -eq 0) { throw "EMPTY_TEST_LIST::test_ids is required when mode='partial_tests'." }
+                $allTests = Get-ProjectTests $proj
+                foreach ($id in $reqIds) {
+                    $idStr = [string]$id
+                    foreach ($t in $allTests) {
+                        if ([string]$t.InstanceId -ieq $idStr -or [string]$t.Id -ieq $idStr) {
+                            $selectedTests.Add($t)
+                        }
+                    }
+                }
+                if ($selectedTests.Count -eq 0) {
+                    throw "TEST_NOT_FOUND::None of the requested test_ids matched in project '$($proj.Name)'."
+                }
+            } elseif ($mode -eq 'partial_results') {
+                $reqRids = @($P.result_ids)
+                if ($reqRids.Count -eq 0) { throw "EMPTY_RESULT_LIST::result_ids is required when mode='partial_results'." }
+                foreach ($rid in $reqRids) {
+                    $rObj = Find-TestResultById $proj ([string]$rid)
+                    if ($null -ne $rObj) { $selectedResults.Add($rObj) }
+                }
+                if ($selectedResults.Count -eq 0) {
+                    throw "RESULT_NOT_FOUND::None of the requested result_ids matched in project '$($proj.Name)'."
+                }
+            } elseif ($mode -ne 'full') {
+                throw "INVALID_EXPORT_MODE::Unsupported mode '$mode'. Use 'full', 'partial_tests', or 'partial_results'."
+            }
+
+            if ($dryRun) {
+                return @{
+                    dry_run          = $true
+                    project_name     = [string]$proj.Name
+                    mode             = $mode
+                    output_path      = $outPath
+                    supplemental_dir = $suppDir
+                    selected_tests   = $selectedTests.Count
+                    selected_results = $selectedResults.Count
+                }
+            }
+
+            $parentDir = [System.IO.Path]::GetDirectoryName($outPath)
+            if ($parentDir -and (-not (Test-Path $parentDir))) {
+                New-Item -ItemType Directory -Path $parentDir -Force | Out-Null
+            }
+
+            $writer = New-Object Microsoft.Windows.Kits.Hardware.ObjectModel.Submission.PackageWriter($proj)
+            try {
+                if ($suppDir) {
+                    $writer.AddSupplementalFiles($suppDir)
+                }
+                if ($mode -eq 'full') {
+                    $writer.Save($outPath)
+                } elseif ($mode -eq 'partial_tests') {
+                    $writer.SavePartialPackage($outPath, $selectedTests)
+                } elseif ($mode -eq 'partial_results') {
+                    $writer.SavePartialPackage($outPath, $selectedResults)
+                }
+            } finally {
+                $writer.Dispose()
+            }
+
+            $fi = Get-Item $outPath
+            return @{
+                dry_run          = $false
+                project_name     = [string]$proj.Name
+                mode             = $mode
+                output_path      = $fi.FullName
+                size_bytes       = $fi.Length
+                supplemental_dir = $suppDir
+                selected_tests   = $selectedTests.Count
+                selected_results = $selectedResults.Count
             }
         }
 

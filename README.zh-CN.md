@@ -3,7 +3,8 @@
 一个面向 **Windows Hardware Lab Kit (HLK / WHQL)** 的 **Model Context Protocol (MCP)** 服务器，支持让 AI 自动完成：
 - 查看 HLK 机器池、测试机和待测硬件/显卡（Target）
 - 在上千个 WHQL 测试项中先聚合概览、再按意图或 Playlist 精准选测
-- `dry_run` 预览清单与风险标记后再异步下发调度、追踪状态与提取失败日志
+- `dry_run` 预览清单与风险标记后再异步下发调度、追踪状态、提取失败日志与**解析 `.wtl` 日志正文**
+- 通过 `PackageWriter` 导出完整或部分 **`.hlkx` 提交包**（支持自动下载回本机）
 - 对 Windows 测试机（SUT）执行只读体检与幂等环境部署（双向 `hosts`、网络/SMB、静默装 HLK Client、电源策略、`testsigning`、自动入池）
 
 ---

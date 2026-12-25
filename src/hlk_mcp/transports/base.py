@@ -36,6 +36,10 @@ class ControllerTransport(abc.ABC):
         """Upload a local file (e.g., playlist XML) to the Controller host."""
 
     @abc.abstractmethod
+    def download_file(self, remote_path: str, local_path: str) -> dict[str, Any]:
+        """Download a file (e.g., .hlkx package or .wtl log) from the Controller host."""
+
+    @abc.abstractmethod
     def close(self) -> None:
         """Release underlying connections or subprocesses."""
 

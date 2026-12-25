@@ -250,3 +250,86 @@ def test_client_alias_and_provisioning_mock(tmp_path: Path) -> None:
         assert len(prov["actions"]) == 3
     finally:
         rt.close()
+
+
+def test_parse_wtl_log_and_export_hlkx(tmp_path: Path) -> None:
+    mcp, rt = create_server(HLKSettings(transport="mock"))
+    try:
+        # 1. Parse .wtl directly from a failed test result via mock transport
+        wtl = _call_tool(
+            mcp,
+            "parse_wtl_log",
+            {
+                "project_name": "gpu_demo",
+                "result_id": "res-hevc-fail-01",
+                "keyword": "frame 4120",
+            },
+        )
+        assert wtl["ok"] is True
+        assert wtl["format"] == "wtt_logger_xml"
+        assert wtl["rollup"]["failed"] == 1
+        assert wtl["error_count"] == 1
+        assert wtl["errors"][0]["err_code"] == "0x887a0006"
+        assert wtl["errors"][0]["file"] == "hevc_stress.cpp"
+        assert len(wtl["errors"][0]["preceding_messages"]) == 2
+        assert len(wtl["messages"]) == 1
+
+        # 2. Parse a truncated local UTF-16LE .wtl file (simulating crash before </WTT-Logger>)
+        truncated_xml = (
+            '<?xml version="1.0" encoding="UTF-16" ?>\n'
+            "<WTT-Logger>\n"
+            '<StartTest Title="D3D12::CrashCase" />\n'
+            '<Msg UserText="Submitting corrupted command list" />\n'
+            '<Error UserText="Device removed during present" ErrCode="0x887a0005" />\n'
+        ).encode("utf-16")
+        local_wtl = tmp_path / "crashed.wtl"
+        local_wtl.write_bytes(truncated_xml)
+        local_parsed = _call_tool(mcp, "parse_wtl_log", {"local_log_path": str(local_wtl)})
+        assert local_parsed["ok"] is True
+        assert local_parsed["truncated"] is True
+        assert local_parsed["failed_tests"][0]["result"] == "Truncated/Crashed"
+        assert local_parsed["errors"][0]["err_code"] == "0x887a0005"
+
+        # 3. Export .hlkx (dry_run + full + download to local path)
+        dry_exp = _call_tool(
+            mcp,
+            "export_hlkx",
+            {
+                "project_name": "gpu_demo",
+                "output_path": r"C:\HLKExport\gpu_demo",
+                "dry_run": True,
+            },
+        )
+        assert dry_exp["ok"] is True
+        assert dry_exp["dry_run"] is True
+        assert dry_exp["output_path"].endswith(".hlkx")
+
+        local_hlkx = tmp_path / "downloaded.hlkx"
+        exp = _call_tool(
+            mcp,
+            "export_hlkx",
+            {
+                "project_name": "gpu_demo",
+                "output_path": r"C:\HLKExport\gpu_demo.hlkx",
+                "download_to_local_path": str(local_hlkx),
+            },
+        )
+        assert exp["ok"] is True
+        assert exp["dry_run"] is False
+        assert local_hlkx.is_file()
+        assert exp["downloaded_bytes"] == local_hlkx.stat().st_size
+    finally:
+        rt.close()
+
+    # 4. Read-only mode blocks real export_hlkx
+    mcp_ro, rt_ro = create_server(HLKSettings(transport="mock", read_only=True))
+    try:
+        blocked = _call_tool(
+            mcp_ro,
+            "export_hlkx",
+            {"project_name": "gpu_demo", "output_path": r"C:\HLKExport\blocked.hlkx"},
+        )
+        assert blocked["ok"] is False
+        assert blocked["error"]["code"] == "READ_ONLY_MODE"
+    finally:
+        rt_ro.close()

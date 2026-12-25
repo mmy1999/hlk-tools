@@ -151,13 +151,15 @@ Then add `hlk-mcp` to your MCP client config:
 | `search_tests` | Read-only | Filter tests by regex, status, machine/target, max runtime, and pagination |
 | `get_test_details` | Read-only | Inspect description, parameters, targets, risk flags, and recent results |
 
-### Scheduling, Monitoring & Triage
+### Scheduling, Monitoring, Logs & Packaging
 | Tool | Mode | Description |
 | :--- | :--- | :--- |
 | `schedule_tests` | Write (`dry_run=True` default) | Preview or asynchronously queue selected tests (supports `machine_names`, `target_key`, `parameters`) |
 | `get_run_status` | Read-only | Check project status, Pass/Fail/Running/InQueue counts, and latest results |
 | `cancel_tests` | Destructive | Cancel active runs by `result_ids` (or all active runs in a project) |
-| `get_failure_logs` | Read-only | Extract failed task error messages, bugcheck status, and log paths |
+| `get_failure_logs` | Read-only | Extract failed task error messages, bugcheck status, and attached log filenames (e.g. `Te.wtl`) |
+| `parse_wtl_log` | Read-only | Extract and parse `.wtl` (WTT-Logger XML) logs from a test result, Controller path, or local file into rollup counts, failed subtests, HRESULT/file/line errors, warnings, and context messages |
+| `export_hlkx` | Write | Package and export an HLK project (`full`, `partial_tests`, or `partial_results`) into an `.hlkx` submission package via `PackageWriter`, with optional local download |
 
 ### Test-Machine (SUT) Diagnostics & Provisioning (Optional)
 | Tool | Mode | Description |

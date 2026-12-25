@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import atexit
+import contextlib
+import tempfile
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, Literal
 
 try:
@@ -17,6 +20,7 @@ from hlk_mcp.config import HLKSettings
 from hlk_mcp.errors import GuardrailError, HLKError
 from hlk_mcp.provisioning.service import ProvisioningService
 from hlk_mcp.transports import ControllerTransport, create_transport
+from hlk_mcp.wtl_parser import parse_wtl_file
 
 
 def _annotations(
@@ -426,7 +430,7 @@ def create_server(
         test_id: str | None = None,
         limit: int = 20,
     ) -> dict[str, Any]:
-        """Fetch failed test results with failed task error messages, bugcheck flag, and log file paths."""
+        """Fetch failed test results with failed task error messages, bugcheck flag, and attached log filenames (e.g. Te.wtl)."""
         return rt.run(
             lambda: rt.transport.request(
                 "get_failure_logs",
@@ -438,6 +442,123 @@ def create_server(
                 },
             )
         )
+
+    @mcp.tool(annotations=READ_ONLY)
+    def parse_wtl_log(
+        project_name: str | None = None,
+        result_id: str | None = None,
+        log_name: str | None = None,
+        remote_log_path: str | None = None,
+        local_log_path: str | None = None,
+        keyword: str | None = None,
+        include_messages: bool = False,
+        max_errors: int = 50,
+        max_warnings: int = 20,
+        max_messages: int = 50,
+        context_messages: int = 5,
+    ) -> dict[str, Any]:
+        """Extract and parse a Windows Test Log (.wtl / WTT-Logger XML) into structured rollup counts, failed subtests, errors with source file/line/HRESULT, warnings, and surrounding context messages. Provide either (project_name + result_id), remote_log_path on the Controller, or local_log_path."""
+        def _call() -> dict[str, Any]:
+            parse_kwargs = {
+                "keyword": keyword,
+                "include_messages": include_messages,
+                "max_errors": min(max_errors, 200),
+                "max_warnings": min(max_warnings, 100),
+                "max_messages": min(max_messages, 200),
+                "context_messages": min(context_messages, 20),
+            }
+            if local_log_path:
+                src = Path(local_log_path).expanduser().resolve()
+                if not src.is_file():
+                    raise HLKError("FILE_NOT_FOUND", f"Local log file not found: {src}")
+                parsed = parse_wtl_file(src, **parse_kwargs)
+                return {"source": "local_file", "local_log_path": str(src), **parsed}
+
+            extracted_meta: dict[str, Any] = {}
+            temp_remote_path: str | None = None
+            target_remote_path: str | None = remote_log_path
+
+            if not target_remote_path:
+                if not project_name or not result_id:
+                    raise HLKError(
+                        "MISSING_LOG_SOURCE",
+                        "Provide either (project_name and result_id), remote_log_path, or local_log_path.",
+                    )
+                extracted_meta = rt.transport.request(
+                    "extract_result_log",
+                    {
+                        "project_name": project_name,
+                        "result_id": result_id,
+                        "log_name": log_name or "",
+                    },
+                )
+                target_remote_path = extracted_meta["remote_path"]
+                temp_remote_path = target_remote_path
+
+            with tempfile.TemporaryDirectory(prefix="hlk_wtl_") as tmp_dir:
+                local_tmp = Path(tmp_dir) / Path(target_remote_path.replace("\\", "/")).name
+                try:
+                    rt.transport.download_file(target_remote_path, str(local_tmp))
+                    parsed = parse_wtl_file(local_tmp, **parse_kwargs)
+                finally:
+                    if temp_remote_path:
+                        with contextlib.suppress(Exception):
+                            rt.transport.request("delete_temp_file", {"path": temp_remote_path})
+
+            resp: dict[str, Any] = {
+                "source": "test_result" if extracted_meta else "remote_file",
+                **parsed,
+            }
+            if extracted_meta:
+                resp.update(
+                    {
+                        "project_name": extracted_meta.get("project_name"),
+                        "result_id": extracted_meta.get("result_id"),
+                        "test_name": extracted_meta.get("test_name"),
+                        "result_status": extracted_meta.get("result_status"),
+                        "log_name": extracted_meta.get("log_name"),
+                        "task_name": extracted_meta.get("task_name"),
+                        "available_logs": extracted_meta.get("available_logs", []),
+                    }
+                )
+            else:
+                resp["remote_log_path"] = target_remote_path
+            return resp
+        return rt.run(_call)
+
+    @mcp.tool(annotations=WRITE_MUTATING)
+    def export_hlkx(
+        project_name: str,
+        output_path: str,
+        mode: Literal["full", "partial_tests", "partial_results"] = "full",
+        test_ids: list[str] | None = None,
+        result_ids: list[str] | None = None,
+        supplemental_dir: str | None = None,
+        download_to_local_path: str | None = None,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Package and export an HLK project (full or partial tests/results) into an .hlkx submission package via PackageWriter. Optionally downloads the .hlkx file to the local machine."""
+        def _call() -> dict[str, Any]:
+            if not dry_run:
+                rt.require_writable("export_hlkx")
+            res = rt.transport.request(
+                "export_hlkx",
+                {
+                    "project_name": project_name,
+                    "output_path": output_path,
+                    "mode": mode,
+                    "test_ids": test_ids or [],
+                    "result_ids": result_ids or [],
+                    "supplemental_dir": supplemental_dir or "",
+                    "dry_run": dry_run,
+                },
+            )
+            if not dry_run and download_to_local_path:
+                dl = rt.transport.download_file(res["output_path"], download_to_local_path)
+                res["downloaded_local_path"] = dl["local_path"]
+                res["downloaded_bytes"] = dl["bytes"]
+            return res
+        return rt.run(_call)
 
     # ---- 5. Test-Machine (SUT) Diagnostics & Provisioning ----
 
@@ -550,8 +671,9 @@ def create_server(
         return (
             f"Triage all failed HLK tests in project '{project_name}':\n"
             "1. Call `get_run_status(project_name=..., status='Failed')`.\n"
-            "2. Call `get_failure_logs(project_name=...)` to extract failed task errors, bugcheck flags, and log paths.\n"
-            "3. Group failures by suspected root cause (driver crash/TDR, missing parameter/config, environment issue, known HLK errata) and propose next steps."
+            "2. Call `get_failure_logs(project_name=...)` to extract failed task errors, bugcheck flags, and log filenames.\n"
+            "3. Call `parse_wtl_log(project_name=..., result_id=...)` on key failures to inspect exact HRESULTs, assertions, and preceding log messages.\n"
+            "4. Group failures by suspected root cause (driver crash/TDR, missing parameter/config, environment issue, known HLK errata) and propose next steps."
         )
 
     @mcp.prompt()
