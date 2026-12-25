@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hlk-mcp"
+version = "0.1.0"
+description = "Model Context Protocol (MCP) server for Windows Hardware Lab Kit (HLK / WHQL) test orchestration and client provisioning."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [
+    { name = "hlk-mcp contributors" }
+]
+keywords = ["mcp", "windows", "hlk", "whql", "driver", "testing", "automation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "mcp>=1.2.0",
+    "paramiko>=3.4.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+hlk-mcp = "hlk_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/hlk_mcp"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/hlk_mcp/worker/hlk_worker.ps1" = "hlk_mcp/worker/hlk_worker.ps1"
+"src/hlk_mcp/provisioning/scripts" = "hlk_mcp/provisioning/scripts"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: live read-only tests against a real HLK controller (requires HLK_INTEGRATION=1)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
