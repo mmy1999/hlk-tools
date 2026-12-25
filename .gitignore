@@ -16,6 +16,7 @@ venv/
 !.env.example
 clients.json
 clients.local.json
+.agents/plugins/hlk-local/
 
 # IDE / OS
 .vscode/
