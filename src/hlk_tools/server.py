@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import atexit
 from collections.abc import Callable
 from typing import Any
@@ -13,9 +14,10 @@ except ImportError:  # pragma: no cover - compatibility with mcp 1.x
 
 from mcp.types import ToolAnnotations
 
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.tools import HLKRuntime, HLKTools
-from hlk_mcp.transports import ControllerTransport
+from hlk_tools import __version__
+from hlk_tools.config import HLKSettings
+from hlk_tools.tools import HLKRuntime, HLKTools
+from hlk_tools.transports import ControllerTransport
 
 
 def _annotations(
@@ -57,7 +59,7 @@ def create_server(
     tools = HLKTools(rt)
 
     mcp = MCPServer(
-        "hlk-mcp",
+        "hlk-tools",
         instructions=(
             "Windows Hardware Lab Kit (HLK / WHQL) orchestration server. "
             "For projects with hundreds or thousands of tests, ALWAYS start with "
@@ -146,7 +148,16 @@ def create_server(
 
 
 def main() -> None:
-    """CLI entrypoint for `hlk-mcp` (runs over stdio)."""
+    """CLI entrypoint for the MCP server (`hlk-mcp`, runs over stdio)."""
+    parser = argparse.ArgumentParser(
+        prog="hlk-mcp",
+        description=(
+            "hlk-tools MCP server (stdio transport) for Windows HLK / WHQL "
+            "test orchestration and test-machine provisioning."
+        ),
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.parse_known_args()
     mcp, _ = create_server()
     mcp.run(transport="stdio")
 

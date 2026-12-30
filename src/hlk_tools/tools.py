@@ -8,11 +8,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
 
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.errors import GuardrailError, HLKError
-from hlk_mcp.provisioning.service import ProvisioningService
-from hlk_mcp.transports import ControllerTransport, create_transport
-from hlk_mcp.wtl_parser import parse_wtl_file
+from hlk_tools.config import HLKSettings
+from hlk_tools.errors import GuardrailError, HLKError
+from hlk_tools.provisioning.service import ProvisioningService
+from hlk_tools.transports import ControllerTransport, create_transport
+from hlk_tools.wtl_parser import parse_wtl_file
 
 MACHINE_STATUSES: tuple[str, ...] = ("Ready", "NotReady")
 EXPORT_HLKX_MODES: tuple[str, ...] = ("full", "partial_tests", "partial_results")

@@ -9,8 +9,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from hlk_mcp.errors import HLKError
-from hlk_mcp.transports.base import ControllerTransport, detect_risk_flags
+from hlk_tools.errors import HLKError
+from hlk_tools.transports.base import ControllerTransport, detect_risk_flags
 
 
 class MockTransport(ControllerTransport):
@@ -712,7 +712,7 @@ class MockTransport(ControllerTransport):
         if res is None:
             raise HLKError("RESULT_NOT_FOUND", f"TestResult '{rid}' not found in project '{proj['name']}'.")
         log_name = p.get("log_name") or "Te.wtl"
-        remote_path = rf"C:\MockTemp\hlk_mcp_logs\{rid}_{log_name}"
+        remote_path = rf"C:\MockTemp\hlk_tools_logs\{rid}_{log_name}"
         sample_wtl = (
             '<?xml version="1.0" encoding="UTF-16" ?>\n'
             "<WTT-Logger>\n"

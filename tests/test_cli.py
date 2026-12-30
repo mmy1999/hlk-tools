@@ -13,10 +13,10 @@ from unittest.mock import patch
 
 import pytest
 
-from hlk_mcp.cli import SUBCOMMAND_TO_TOOL, run_cli
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.server import create_server
-from hlk_mcp.tools import HLKRuntime, HLKTools
+from hlk_tools.cli import SUBCOMMAND_TO_TOOL, run_cli
+from hlk_tools.config import HLKSettings
+from hlk_tools.server import create_server
+from hlk_tools.tools import HLKRuntime, HLKTools
 
 
 def _invoke(
@@ -739,7 +739,7 @@ def test_semantic_cli_validation_errors_exit_2() -> None:
 
 def test_subprocess_cli_smoke() -> None:
     proc_help = subprocess.run(
-        [sys.executable, "-m", "hlk_mcp.cli", "--help"],
+        [sys.executable, "-m", "hlk_tools.cli", "--help"],
         capture_output=True,
         text=True,
         check=False,
@@ -748,7 +748,7 @@ def test_subprocess_cli_smoke() -> None:
     assert "list-projects" in proc_help.stdout
 
     proc_run = subprocess.run(
-        [sys.executable, "-m", "hlk_mcp.cli", "--transport", "mock", "get-controller-info", "--json"],
+        [sys.executable, "-m", "hlk_tools.cli", "--transport", "mock", "get-controller-info", "--json"],
         capture_output=True,
         text=True,
         check=False,

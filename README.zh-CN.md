@@ -1,6 +1,6 @@
-# hlk-mcp（Windows HLK / WHQL MCP 服务器）
+# hlk-tools（Windows HLK / WHQL 测试编排与 MCP 工具集）
 
-一个面向 **Windows Hardware Lab Kit (HLK / WHQL)** 的 **Model Context Protocol (MCP)** 服务器，支持让 AI 自动完成：
+一个面向 **Windows Hardware Lab Kit (HLK / WHQL)** 的命令行工具与 **Model Context Protocol (MCP)** 服务器，支持让 AI 或脚本自动完成：
 - 查看 HLK 机器池、测试机和待测硬件/显卡（Target）
 - 在上千个 WHQL 测试项中先聚合概览、再按意图或 Playlist 精准选测
 - `dry_run` 预览清单与风险标记后再异步下发调度、追踪状态、提取失败日志与**解析 `.wtl` 日志正文**
@@ -34,6 +34,8 @@
 ### 1. 安装依赖
 
 ```bash
+git clone https://github.com/mmy1999/hlk-tools.git
+cd hlk-tools
 uv sync
 ```
 
@@ -44,7 +46,7 @@ uv sync
   "mcpServers": {
     "hlk": {
       "command": "uv",
-      "args": ["--directory", "/path/to/hlk_mcp", "run", "hlk-mcp"],
+      "args": ["--directory", "/path/to/hlk-tools", "run", "hlk-mcp"],
       "env": {
         "HLK_TRANSPORT": "ssh",
         "HLK_HOST": "192.168.1.100",
@@ -83,9 +85,9 @@ uv sync
 
 ---
 
-## 直接命令行调用（CLI：`hlk` / `hlk-cli`）
+## 直接命令行调用（CLI：`hlk` / `hlk-cli` / `hlk-tools`）
 
-无需启动 MCP 服务器，也可通过轻量命令行入口 `hlk`（别名 `hlk-cli`，或 `python -m hlk_mcp.cli`）直接调用全部 27 个 MCP 工具能力，复用同一套 `HLKTools` 底层实现与安全护栏，适合人工排查、脚本自动化或 Codex / Antigravity / Trae 等直接执行命令的编码 Agent：
+无需启动 MCP 服务器，也可通过轻量命令行入口 `hlk`（别名 `hlk-cli` / `hlk-tools`，或 `python -m hlk_tools.cli`）直接调用全部 27 个 MCP 工具能力，复用同一套 `HLKTools` 底层实现与安全护栏，适合人工排查、脚本自动化或 Codex / Antigravity / Trae 等直接执行命令的编码 Agent：
 
 - **命令名**：支持 kebab-case（如 `list-projects`、`schedule-tests`）及与 MCP 工具一致的 snake_case 别名（如 `list_projects`、`schedule_tests`）。
 - **配置与覆盖**：默认读取环境变量 `HLK_*` / `.env`，也支持在子命令前后传入 `--transport`、`--host`、`--user`、`--key-path`、`--read-only`、`--clients-file` 等覆盖参数。

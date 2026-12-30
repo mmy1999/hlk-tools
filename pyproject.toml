@@ -1,22 +1,22 @@
 [build-system]
-requires = ["hatchling>=1.25.0"]
+requires = ["hatchling>=1.27.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "hlk-mcp"
+name = "hlk-tools"
 version = "0.1.0"
-description = "Model Context Protocol (MCP) server for Windows Hardware Lab Kit (HLK / WHQL) test orchestration and client provisioning."
+description = "CLI and Model Context Protocol (MCP) server for Windows Hardware Lab Kit (HLK / WHQL) test orchestration and client provisioning."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [
-    { name = "hlk-mcp contributors" }
+    { name = "Lyle Ma" }
 ]
-keywords = ["mcp", "windows", "hlk", "whql", "driver", "testing", "automation"]
+keywords = ["mcp", "cli", "windows", "hlk", "whql", "driver", "testing", "automation"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -37,16 +37,18 @@ dev = [
 ]
 
 [project.scripts]
-hlk-mcp = "hlk_mcp.server:main"
-hlk = "hlk_mcp.cli:main"
-hlk-cli = "hlk_mcp.cli:main"
+hlk = "hlk_tools.cli:main"
+hlk-cli = "hlk_tools.cli:main"
+hlk-tools = "hlk_tools.cli:main"
+hlk-mcp = "hlk_tools.server:main"
+
+[project.urls]
+Homepage = "https://github.com/mmy1999/hlk-tools"
+Repository = "https://github.com/mmy1999/hlk-tools"
+Issues = "https://github.com/mmy1999/hlk-tools/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/hlk_mcp"]
-
-[tool.hatch.build.targets.wheel.force-include]
-"src/hlk_mcp/worker/hlk_worker.ps1" = "hlk_mcp/worker/hlk_worker.ps1"
-"src/hlk_mcp/provisioning/scripts" = "hlk_mcp/provisioning/scripts"
+packages = ["src/hlk_tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

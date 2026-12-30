@@ -1,4 +1,4 @@
-"""Offline unit tests for hlk-mcp using MockTransport (no HLK server required)."""
+"""Offline unit tests for hlk-tools using MockTransport (no HLK server required)."""
 
 from __future__ import annotations
 
@@ -7,8 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.server import create_server
+from hlk_tools.config import HLKSettings
+from hlk_tools.server import create_server
 
 
 def _call_tool(mcp: Any, name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:

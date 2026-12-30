@@ -1088,7 +1088,7 @@ function Invoke-Action([string]$Action, $P) {
                 throw "LOG_NOT_FOUND::No matching WTL/log file found for result '$rid'. Available non-gatherer logs: $namesList"
             }
 
-            $tmpDir = Join-Path $env:TEMP 'hlk_mcp_logs'
+            $tmpDir = Join-Path $env:TEMP 'hlk_tools_logs'
             if (-not (Test-Path $tmpDir)) { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null }
             $safeName = [System.IO.Path]::GetFileName($chosen.name)
             $tmpFile = Join-Path $tmpDir ("$([Guid]::NewGuid().ToString('N'))_$safeName")
@@ -1110,10 +1110,10 @@ function Invoke-Action([string]$Action, $P) {
 
         'delete_temp_file' {
             $path = [string]$P.path
-            $allowedRoot = (Join-Path $env:TEMP 'hlk_mcp_logs').TrimEnd('\') + '\'
+            $allowedRoot = (Join-Path $env:TEMP 'hlk_tools_logs').TrimEnd('\') + '\'
             $full = [System.IO.Path]::GetFullPath($path)
             if (-not $full.StartsWith($allowedRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
-                throw "FORBIDDEN_PATH::Refusing to delete file outside hlk_mcp_logs temp folder."
+                throw "FORBIDDEN_PATH::Refusing to delete file outside hlk_tools_logs temp folder."
             }
             if (Test-Path $full) {
                 Remove-Item -Path $full -Force -ErrorAction SilentlyContinue

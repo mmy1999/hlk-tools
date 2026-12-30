@@ -7,16 +7,16 @@ import datetime
 from importlib import resources
 from typing import Any
 
-from hlk_mcp.config import ClientProfile, HLKSettings
-from hlk_mcp.errors import HLKError
-from hlk_mcp.models import ClientDiagnosticReport, DiagnosticCheck
-from hlk_mcp.provisioning.ssh_client import run_remote_ps_json
-from hlk_mcp.transports.base import ControllerTransport
+from hlk_tools.config import ClientProfile, HLKSettings
+from hlk_tools.errors import HLKError
+from hlk_tools.models import ClientDiagnosticReport, DiagnosticCheck
+from hlk_tools.provisioning.ssh_client import run_remote_ps_json
+from hlk_tools.transports.base import ControllerTransport
 
 
 def _load_script(name: str) -> str:
     return (
-        resources.files("hlk_mcp.provisioning")
+        resources.files("hlk_tools.provisioning")
         .joinpath("scripts", name)
         .read_text(encoding="utf-8")
     )
@@ -316,8 +316,8 @@ if ($exists) {
 } elseif ([bool]$cfg.dry_run) {
     $st = 'would_apply'; $msg = "Would add '$ip $hn' to Controller hosts file."
 } else {
-    $filtered = @($lines | Where-Object { $_ -notmatch "\s$([regex]::Escape($hn))\s+# managed by hlk-mcp$" })
-    $filtered += "$ip`t$hn`t# managed by hlk-mcp"
+    $filtered = @($lines | Where-Object { $_ -notmatch "\s$([regex]::Escape($hn))\s+# managed by hlk-tools$" })
+    $filtered += "$ip`t$hn`t# managed by hlk-tools"
     Set-Content -Path $hostsPath -Value $filtered -Encoding ASCII
     $st = 'applied'; $msg = "Updated Controller hosts with $hn -> $ip."
 }

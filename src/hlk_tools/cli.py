@@ -1,4 +1,4 @@
-"""Thin CLI entrypoint exposing all hlk-mcp tools directly from the command line."""
+"""Thin CLI entrypoint exposing all hlk-tools capabilities directly from the command line."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from typing import Any, TextIO
 
 from pydantic import ValidationError
 
-from hlk_mcp import __version__
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.errors import HLKError
-from hlk_mcp.tools import (
+from hlk_tools import __version__
+from hlk_tools.config import HLKSettings
+from hlk_tools.errors import HLKError
+from hlk_tools.tools import (
     EXPORT_HLKX_MODES,
     MACHINE_STATUSES,
     PROVISIONING_STEPS,
@@ -299,10 +299,10 @@ def _add_dry_run_default_true(parser: argparse.ArgumentParser, action_label: str
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the full CLI ArgumentParser covering all 27 HLK MCP tools."""
+    """Build the full CLI ArgumentParser covering all 27 HLK tools."""
     parser = argparse.ArgumentParser(
         prog="hlk",
-        description="Command-line interface for Windows HLK / WHQL orchestration (hlk-mcp).",
+        description="Command-line interface for Windows HLK / WHQL orchestration (hlk-tools).",
         epilog=_ROOT_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

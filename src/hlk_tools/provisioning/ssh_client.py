@@ -9,8 +9,8 @@ from typing import Any
 
 import paramiko
 
-from hlk_mcp.errors import TransportError
-from hlk_mcp.transports.base import RESPONSE_PREFIX
+from hlk_tools.errors import TransportError
+from hlk_tools.transports.base import RESPONSE_PREFIX
 
 POWERSHELL_64 = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 
@@ -52,7 +52,7 @@ def run_remote_ps_json(
             hint="Verify OpenSSH Server (sshd) is running and TCP port 22 is allowed on the target Windows machine.",
         ) from exc
 
-    remote_rel = ".hlk_mcp_oneshot.ps1"
+    remote_rel = ".hlk_tools_oneshot.ps1"
     try:
         sftp = client.open_sftp()
         try:

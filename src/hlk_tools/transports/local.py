@@ -14,10 +14,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.errors import HLKError, TransportError
-from hlk_mcp.transports.base import READY_PREFIX, RESPONSE_PREFIX, ControllerTransport
-from hlk_mcp.worker import load_worker_script
+from hlk_tools.config import HLKSettings
+from hlk_tools.errors import HLKError, TransportError
+from hlk_tools.transports.base import READY_PREFIX, RESPONSE_PREFIX, ControllerTransport
+from hlk_tools.worker import load_worker_script
 
 POWERSHELL_64 = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 
@@ -37,7 +37,7 @@ class LocalTransport(ControllerTransport):
 
     def _ensure_script(self) -> Path:
         script_text, digest = load_worker_script()
-        target = Path(tempfile.gettempdir()) / f"hlk_mcp_worker_{digest}.ps1"
+        target = Path(tempfile.gettempdir()) / f"hlk_tools_worker_{digest}.ps1"
         if not target.exists():
             target.write_text(script_text, encoding="utf-8-sig")
         return target

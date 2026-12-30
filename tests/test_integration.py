@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.server import create_server
+from hlk_tools.config import HLKSettings
+from hlk_tools.server import create_server
 
 pytestmark = pytest.mark.integration
 

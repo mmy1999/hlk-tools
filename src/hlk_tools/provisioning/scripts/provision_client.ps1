@@ -49,14 +49,14 @@ foreach ($step in $steps) {
             }
             $hostsPath = 'C:\Windows\System32\drivers\etc\hosts'
             $lines = @(Get-Content -Path $hostsPath -ErrorAction SilentlyContinue)
-            $entry = "$ctrlIp`t$ctrlName`t# managed by hlk-mcp"
+            $entry = "$ctrlIp`t$ctrlName`t# managed by hlk-tools"
             $exists = $lines | Where-Object { $_ -match "^\s*$([regex]::Escape($ctrlIp))\s+$([regex]::Escape($ctrlName))(\s|$)" }
             if ($exists) {
                 Add-Action -Step $step -Status 'skipped' -Summary "hosts already maps $ctrlName -> $ctrlIp."
             } elseif ($dryRun) {
                 Add-Action -Step $step -Status 'would_apply' -Summary "Would add '$ctrlIp $ctrlName' to $hostsPath."
             } else {
-                $filtered = @($lines | Where-Object { $_ -notmatch "\s$([regex]::Escape($ctrlName))\s+# managed by hlk-mcp$" })
+                $filtered = @($lines | Where-Object { $_ -notmatch "\s$([regex]::Escape($ctrlName))\s+# managed by hlk-tools$" })
                 $filtered += $entry
                 Set-Content -Path $hostsPath -Value $filtered -Encoding ASCII
                 Add-Action -Step $step -Status 'applied' -Summary "Updated $hostsPath with $ctrlName -> $ctrlIp."

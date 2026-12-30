@@ -9,7 +9,7 @@ from importlib import resources
 def load_worker_script() -> tuple[str, str]:
     """Return (script_text, short_sha256) for the embedded HLK PowerShell worker."""
     text = (
-        resources.files("hlk_mcp.worker")
+        resources.files("hlk_tools.worker")
         .joinpath("hlk_worker.ps1")
         .read_text(encoding="utf-8")
     )

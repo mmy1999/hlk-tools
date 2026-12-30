@@ -1,6 +1,6 @@
-# hlk-mcp
+# hlk-tools
 
-A **Model Context Protocol (MCP)** server for **Windows Hardware Lab Kit (HLK / WHQL)** test orchestration and Windows test-machine (SUT) provisioning.
+A CLI and **Model Context Protocol (MCP)** toolkit for **Windows Hardware Lab Kit (HLK / WHQL)** test orchestration and Windows test-machine (SUT) provisioning.
 
 Let AI agents inspect your HLK pools and devices, summarize thousands of tests, load or preview playlists, pick targeted tests with safety previews (`dry_run`), schedule and monitor runs, triage failures, and diagnose/onboard Windows test machines — without touching the slow HLK Studio UI.
 
@@ -14,7 +14,7 @@ Let AI agents inspect your HLK pools and devices, summarize thousands of tests, 
 AI Client (Claude / Cursor / Antigravity / etc.) via stdio
    │
    ▼
-hlk-mcp (MCP server)  /  hlk | hlk-cli (Direct CLI)
+hlk-tools: hlk-mcp (MCP server) / hlk | hlk-cli | hlk-tools (Direct CLI)
    └── Shared HLKTools runtime & guardrails
          ├── Transport: local  ──▶ Local 64-bit Windows PowerShell 5.1 persistent worker
          ├── Transport: ssh    ──▶ Paramiko persistent SSH + SFTP worker on remote HLK Controller
@@ -47,8 +47,8 @@ Optional Provisioning Module (SSH to SUT + Controller)
 ### 1. Install (with `uv`)
 
 ```bash
-git clone <your-repo-url> hlk_mcp
-cd hlk_mcp
+git clone https://github.com/mmy1999/hlk-tools.git
+cd hlk-tools
 uv sync
 ```
 
@@ -66,14 +66,14 @@ New-NetFirewallRule -Name 'OpenSSH-Server-In-TCP-Any' -DisplayName 'OpenSSH Serv
   -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 22 -Profile Any
 ```
 
-Then add `hlk-mcp` to your MCP client config:
+Then add the `hlk-mcp` MCP server entrypoint to your MCP client config:
 
 ```json
 {
   "mcpServers": {
     "hlk": {
       "command": "uv",
-      "args": ["--directory", "/path/to/hlk_mcp", "run", "hlk-mcp"],
+      "args": ["--directory", "/path/to/hlk-tools", "run", "hlk-mcp"],
       "env": {
         "HLK_TRANSPORT": "ssh",
         "HLK_HOST": "192.168.1.100",
@@ -94,7 +94,7 @@ Then add `hlk-mcp` to your MCP client config:
   "mcpServers": {
     "hlk": {
       "command": "uv",
-      "args": ["--directory", "/path/to/hlk_mcp", "run", "hlk-mcp"],
+      "args": ["--directory", "/path/to/hlk-tools", "run", "hlk-mcp"],
       "env": {
         "HLK_TRANSPORT": "local"
       }
@@ -110,7 +110,7 @@ Then add `hlk-mcp` to your MCP client config:
   "mcpServers": {
     "hlk": {
       "command": "uv",
-      "args": ["--directory", "/path/to/hlk_mcp", "run", "hlk-mcp"],
+      "args": ["--directory", "/path/to/hlk-tools", "run", "hlk-mcp"],
       "env": {
         "HLK_TRANSPORT": "mock"
       }
@@ -121,9 +121,9 @@ Then add `hlk-mcp` to your MCP client config:
 
 ---
 
-## Direct CLI Usage (`hlk` / `hlk-cli`)
+## Direct CLI Usage (`hlk` / `hlk-cli` / `hlk-tools`)
 
-Every MCP tool is also exposed through a thin command-line entrypoint (`hlk`, alias `hlk-cli`, or `python -m hlk_mcp.cli`) that reuses the exact same `HLKTools` handlers and safety guardrails — no MCP server required. This works for humans, CI scripts, and any CLI-capable coding agent (Codex, Antigravity, Trae, etc.).
+Every MCP tool is also exposed through a thin command-line entrypoint (`hlk`, aliases `hlk-cli` / `hlk-tools`, or `python -m hlk_tools.cli`) that reuses the exact same `HLKTools` handlers and safety guardrails — no MCP server required. This works for humans, CI scripts, and any CLI-capable coding agent (Codex, Antigravity, Trae, etc.).
 
 - **Subcommands**: Use kebab-case (`list-projects`, `schedule-tests`) or the exact snake_case MCP tool name (`list_projects`, `schedule_tests`).
 - **Configuration**: Reads `HLK_*` environment variables and `.env`, with optional CLI overrides (`--transport`, `--host`, `--user`, `--key-path`, `--read-only`, `--max-schedule-count`, `--clients-file`, etc.) accepted before or after the subcommand.
@@ -164,7 +164,8 @@ uv run hlk --transport ssh --host 192.168.1.100 --user your-user --key-path ~/.s
 
 # Equivalent entrypoints
 uv run hlk-cli --transport mock list-projects --json
-uv run python -m hlk_mcp.cli --transport mock list-projects --json
+uv run hlk-tools --transport mock list-projects --json
+uv run python -m hlk_tools.cli --transport mock list-projects --json
 ```
 
 ---

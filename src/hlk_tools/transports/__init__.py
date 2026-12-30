@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.transports.base import ControllerTransport
-from hlk_mcp.transports.local import LocalTransport
-from hlk_mcp.transports.mock import MockTransport
-from hlk_mcp.transports.ssh import SshTransport
+from hlk_tools.config import HLKSettings
+from hlk_tools.transports.base import ControllerTransport
+from hlk_tools.transports.local import LocalTransport
+from hlk_tools.transports.mock import MockTransport
+from hlk_tools.transports.ssh import SshTransport
 
 
 def create_transport(settings: HLKSettings) -> ControllerTransport:

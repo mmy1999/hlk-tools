@@ -18,10 +18,10 @@ from typing import Any
 
 import paramiko
 
-from hlk_mcp.config import HLKSettings
-from hlk_mcp.errors import HLKError, TransportError
-from hlk_mcp.transports.base import READY_PREFIX, RESPONSE_PREFIX, ControllerTransport
-from hlk_mcp.worker import load_worker_script
+from hlk_tools.config import HLKSettings
+from hlk_tools.errors import HLKError, TransportError
+from hlk_tools.transports.base import READY_PREFIX, RESPONSE_PREFIX, ControllerTransport
+from hlk_tools.worker import load_worker_script
 
 POWERSHELL_64 = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 
@@ -83,7 +83,7 @@ class SshTransport(ControllerTransport):
         script_text, digest = load_worker_script()
         sftp = client.open_sftp()
         try:
-            remote_dir = ".hlk_mcp"
+            remote_dir = ".hlk_tools"
             try:
                 sftp.stat(remote_dir)
             except FileNotFoundError:

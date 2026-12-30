@@ -1,4 +1,4 @@
-"""Pydantic data models for HLK MCP responses and requests."""
+"""Pydantic data models for HLK tools responses and requests."""
 
 from __future__ import annotations
 
