@@ -38,6 +38,8 @@ dev = [
 
 [project.scripts]
 hlk-mcp = "hlk_mcp.server:main"
+hlk = "hlk_mcp.cli:main"
+hlk-cli = "hlk_mcp.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/hlk_mcp"]

@@ -83,6 +83,44 @@ uv sync
 
 ---
 
+## 直接命令行调用（CLI：`hlk` / `hlk-cli`）
+
+无需启动 MCP 服务器，也可通过轻量命令行入口 `hlk`（别名 `hlk-cli`，或 `python -m hlk_mcp.cli`）直接调用全部 27 个 MCP 工具能力，复用同一套 `HLKTools` 底层实现与安全护栏，适合人工排查、脚本自动化或 Codex / Antigravity / Trae 等直接执行命令的编码 Agent：
+
+- **命令名**：支持 kebab-case（如 `list-projects`、`schedule-tests`）及与 MCP 工具一致的 snake_case 别名（如 `list_projects`、`schedule_tests`）。
+- **配置与覆盖**：默认读取环境变量 `HLK_*` / `.env`，也支持在子命令前后传入 `--transport`、`--host`、`--user`、`--key-path`、`--read-only`、`--clients-file` 等覆盖参数。
+- **结构化输出与退出码**：加 `--json` 输出结构化 JSON（失败时同样输出结构化错误对象）；退出码 `0` 表示成功，`1` 表示 HLK/传输/护栏错误，`2` 表示命令行参数或配置错误。
+
+```bash
+# 查看全部子命令与参数说明
+uv run hlk --help
+uv run hlk schedule-tests --help
+
+# 使用内置 mock 后端离线体验（不触碰真实 HLK）
+uv run hlk --transport mock get-controller-info --json
+uv run hlk --transport mock list-pools-and-machines
+uv run hlk --transport mock summarize-tests --project gpu_demo --json
+uv run hlk --transport mock search-tests --project gpu_demo --status NotRun --max-runtime-minutes 30 --json
+
+# 调度默认 dry-run 预览，确认后加 --execute 才真正下发
+uv run hlk --transport mock schedule-tests --project gpu_demo --test-id test-d3d12-01,test-hdr-01 --json
+uv run hlk --transport mock schedule-tests --project gpu_demo --test-id test-d3d12-01 --param CustomFlag=1 --execute --json
+
+# 失败日志提取、.wtl 日志解析与 .hlkx 导出
+uv run hlk --transport mock get-failure-logs --project gpu_demo --json
+uv run hlk --transport mock parse-wtl-log --project gpu_demo --result-id res-hevc-fail-01 --json
+uv run hlk --transport mock export-hlkx --project gpu_demo --output-path 'C:\HLKExport\gpu_demo.hlkx' --dry-run --json
+
+# 测试机（SUT）只读体检与 dry-run 环境配置
+uv run hlk --transport mock --clients-file ./clients.json diagnose-test-machine --client-alias gpu-sut-1
+uv run hlk --transport mock --clients-file ./clients.json provision-test-machine --client-alias gpu-sut-1 --steps sync_hosts,onboard_to_pool --target-pool TestPool
+
+# 连接真实远程 HLK Controller（示例：只读模式）
+uv run hlk --transport ssh --host 192.168.1.100 --user your-user --key-path ~/.ssh/id_rsa --read-only list-projects --json
+```
+
+---
+
 ## 测试验证
 
 ```bash
